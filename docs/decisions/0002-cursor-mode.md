@@ -1,6 +1,6 @@
 # 0002: Cursor mode
 
-Status: approved under the 2026-11-17 standing rule that UX decisions on this project ship once CI is green and the in-game rig check passes (ops-desk resolution 2026-11-26). Nothing ships until both hold. It amends `docs/FOUNDATION.md` 3.1 rule 4 in the same change.
+Status: draft for Jordan's approval. It would amend docs/FOUNDATION.md 3.1 rule 4; nothing merges until he approves.
 
 ## Problem
 Some PokeMMO screens answer only to a mouse. Examples: route details in the Pokédex (#125), a window after focus moves (#126), refocusing a shop window (a request on r/pokemmo), PvP queue, PC box drag, some popups. The Focus Ring cannot reach them. Today the README says to click once with a mouse.
@@ -27,9 +27,19 @@ Add a cursor driven by Steam Input, in two phases.
 ## Migration and old data
 Layouts are regenerated on install and update. Remaps in `pmc.profile` are unchanged: the cursor is not a profile field in phase 1.
 
-## Not decided here
-- A hold-to-aim variant: every button already has an action, so it would need a default to move.
-- Gyro aim.
+## Options considered
+- **Keep the README advice to click once with a mouse.** Not taken as the whole answer: it works, but a player on a couch or a Steam Deck in Game Mode has no mouse at hand, and two of the three outside issues so far (#125, #126) end at a pointer-only screen. The advice stays in Troubleshooting for pads that phase 1 does not cover.
+- **Phase 1 only: trackpads and touchpads.** Taken as the first step. It changes no locked layer, because the Deck trackpad and the DualSense and DualShock 4 touchpads are unbound today. Not enough alone: Xbox and Switch Pro pads have no such surface.
+- **Full cursor layer on the right stick.** Taken as phase 2, as a layer entered from the wheel's empty top slice. It needs this amendment to rule 4, because the right stick is reserved for the wheel today.
+- **Hold-to-aim (hold a button, the right stick moves the pointer).** Not taken: every button already has an action, so one default bind would have to move, and a held modifier is closer to a chord than a plain press.
+- **Gyro aim.** Not taken: only some pads have a gyro, it needs per-player tuning, and it gives Xbox pads nothing.
+
+## Evidence
+- #125: Pokédex route details answer only to a mouse.
+- #126: a window needs a mouse click after focus moves.
+- An r/pokemmo comment (2026-11-22) made the same three requests as #124 to #126, including refocusing a shop window without a mouse. The comment was passed on as text; its thread URL was not recorded, so it is not linked here.
+- Weekly project report, 2026-11-22, proposal: "Scope cursor mode (one click per press) as the next program item, since three of four outsider reports need a pointer." On recount, two of the three issues (#125, #126) need a pointer; #124 asks for move descriptions.
+- Issue #136 holds the two-phase plan.
 
 ## Undo
 Revert the change. The next install or update rewrites the previous layout.
