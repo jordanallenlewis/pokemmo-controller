@@ -78,7 +78,10 @@ param([switch]$Uninstall, [switch]$NoWheel, [switch]$SwitchPositional, [switch]$
             $uvTarget = "$arch-pc-windows-msvc"
             $uvSrc = if ($env:POKEMMO_CONTROLLER_UV_SRC) { $env:POKEMMO_CONTROLLER_UV_SRC } else { "https://github.com/astral-sh/uv/releases/download/$uvVersion/uv-$uvTarget.zip" }
             Get-File $uvSrc "$tmp\uv.zip"
-            if ((Get-FileHash -Algorithm SHA256 -LiteralPath "$tmp\uv.zip").Hash.ToLower() -ne $uvSha256[$uvTarget]) {
+            $sha = [Security.Cryptography.SHA256]::Create()
+            $stream = [IO.File]::OpenRead("$tmp\uv.zip")
+            try { $uvHash = ([BitConverter]::ToString($sha.ComputeHash($stream)) -replace '-', '').ToLower() } finally { $stream.Dispose(); $sha.Dispose() }
+            if ($uvHash -ne $uvSha256[$uvTarget]) {
                 throw "The private Python download failed its safety check, so nothing was installed: install Python 3.9+ or try again later."
             }
             Expand-Zip "$tmp\uv.zip" "$tmp\uv"
