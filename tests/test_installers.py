@@ -7,7 +7,7 @@ POKEMMO_CONTROLLER_SRC points them at an archive built from this checkout.
 Set POKEMMO_CONTROLLER_NETWORK_TESTS=1 to also test the "no Python" path, which
 downloads uv and a private Python from GitHub.
 """
-import os, shutil, subprocess, sys, tarfile, unittest, zipfile
+import os, re, shutil, subprocess, sys, tarfile, unittest, zipfile
 from pathlib import Path
 from urllib.parse import quote
 
@@ -18,6 +18,48 @@ NETWORK = os.environ.get("POKEMMO_CONTROLLER_NETWORK_TESTS") == "1"
 FILES = ["install.ps1", "install.sh", "LICENSE"] + [
     p.relative_to(ROOT).as_posix() for d in ("tools", "steam") for p in (ROOT / d).glob("*") if p.is_file()
     and not p.name.endswith(".pyc")]
+
+
+UV_REFUSED = "The private Python download failed its safety check"
+SH_TARGETS = ["x86_64-apple-darwin", "aarch64-apple-darwin", "x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu"]
+PS_TARGETS = ["x86_64-pc-windows-msvc", "aarch64-pc-windows-msvc"]
+
+
+class UvPin(unittest.TestCase):
+    """The private Python's uv is one pinned version with a SHA-256 for every target the installers pick."""
+
+    def setUp(self):
+        self.sh = (ROOT / "install.sh").read_text(encoding="utf-8")
+        self.ps = (ROOT / "install.ps1").read_text(encoding="utf-8")
+
+    def test_no_latest_anywhere(self):
+        for text in (self.sh, self.ps):
+            self.assertNotIn("releases/latest", text)
+
+    def test_versions_and_hashes_agree(self):
+        v_sh = re.search(r"^UV_VERSION=(\S+)$", self.sh, re.M).group(1)
+        v_ps = re.search(r"\$uvVersion = '([^']+)'", self.ps).group(1)
+        self.assertEqual(v_sh, v_ps)
+        self.assertRegex(v_sh, r"^\d+\.\d+\.\d+$")
+        h_sh = dict(re.findall(r"^\s*([a-z0-9_]+-[a-z-]+)\) UV_SHA256=([0-9a-f]{64}) ;;$", self.sh, re.M))
+        h_ps = dict(re.findall(r"'([a-z0-9_]+-pc-windows-msvc)'\s*=\s*'([0-9a-f]{64})'", self.ps))
+        self.assertEqual(sorted(h_sh), sorted(SH_TARGETS))
+        self.assertEqual(sorted(h_ps), sorted(PS_TARGETS))
+        self.assertEqual(len(set(list(h_sh.values()) + list(h_ps.values()))), 6)
+
+    def test_every_picked_target_has_a_hash(self):
+        # the targets install.sh can build from uname, and install.ps1 from the architecture
+        self.assertIn("$ARCH-apple-darwin", self.sh)
+        self.assertIn("$ARCH-unknown-linux-gnu", self.sh)
+        self.assertIn("aarch64", self.sh)
+        self.assertIn("x86_64", self.sh)
+        self.assertIn("$arch-pc-windows-msvc", self.ps)
+
+    def test_no_branch_skips_the_check(self):
+        self.assertIn('!= "$UV_SHA256"', self.sh)
+        self.assertIn("-ne $uvSha256[$uvTarget]", self.ps)
+        self.assertEqual(self.sh.count(UV_REFUSED), 1)
+        self.assertEqual(self.ps.count(UV_REFUSED), 1)
 
 
 def build_archive(dest: Path, kind):
@@ -107,6 +149,22 @@ class PowerShell(InstallerBase):
     @unittest.skipUnless(NETWORK, "set POKEMMO_CONTROLLER_NETWORK_TESTS=1")
     def test_without_python_uses_private_copy(self):
         self.round_trip("powershell", POKEMMO_CONTROLLER_FORCE_UV="1")
+
+    def test_tampered_uv_is_refused_and_nothing_changes(self):
+        """A uv download whose hash is not the pinned one stops the install: one sentence, no leftovers."""
+        bad = self.sb.root.parent / "uv-tampered.zip"
+        bad.write_bytes(b"not the real uv")
+        self.addCleanup(bad.unlink)
+        before = self.snapshot()
+        script = ROOT / "install.ps1"
+        r = subprocess.run(["powershell", "-NoProfile", "-Command",
+                            f"Get-Content -Raw -LiteralPath '{script}' | iex"],
+                           env=self.env(POKEMMO_CONTROLLER_FORCE_UV="1", POKEMMO_CONTROLLER_UV_SRC=str(bad)),
+                           capture_output=True, text=True)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn(UV_REFUSED, r.stdout + r.stderr)
+        self.assertEqual(before, self.snapshot())
+        self.assertEqual(list(self.tmp.iterdir()), [])
 
     def test_failure_is_reported_and_cleaned_up(self):
         self.sb.props.unlink()
@@ -204,6 +262,34 @@ class PosixShell(InstallerBase):
     @unittest.skipUnless(NETWORK, "set POKEMMO_CONTROLLER_NETWORK_TESTS=1")
     def test_without_python_uses_private_copy(self):
         self.round_trip("sh", POKEMMO_CONTROLLER_FORCE_UV="1")
+
+    def run_with_bad_uv(self, path=None):
+        bad = self.sb.root.parent / "uv-tampered.tar.gz"
+        bad.write_bytes(b"not the real uv")
+        self.addCleanup(bad.unlink)
+        env = self.env(POKEMMO_CONTROLLER_FORCE_UV="1", POKEMMO_CONTROLLER_UV_SRC=str(bad))
+        if path is not None:
+            env["PATH"] = path
+        before = self.snapshot()
+        r = subprocess.run(["sh"], input=(ROOT / "install.sh").read_bytes(), env=env, capture_output=True)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn(UV_REFUSED.encode(), r.stderr)
+        self.assertEqual(before, self.snapshot())
+        self.assertEqual(list(self.tmp.iterdir()), [])
+
+    def test_tampered_uv_is_refused_and_nothing_changes(self):
+        self.run_with_bad_uv()
+
+    def test_missing_hash_tool_stops_the_install(self):
+        """No sha256sum or shasum: the same refusal, never a skipped check."""
+        bin_dir = self.sb.root.parent / "bin-without-hash-tools"
+        bin_dir.mkdir()
+        self.addCleanup(shutil.rmtree, bin_dir, True)
+        for tool in ("sh", "mktemp", "rm", "cp", "tar", "uname", "find", "head", "cut", "mkdir", "curl", "xcode-select", "gzip"):
+            found = shutil.which(tool)
+            if found:
+                (bin_dir / tool).symlink_to(found)
+        self.run_with_bad_uv(path=str(bin_dir))
 
     def test_dry_run_passes_through_and_changes_nothing(self):
         before = self.snapshot()

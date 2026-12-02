@@ -12,6 +12,10 @@
 set -eu
 
 REPO=jordanallenlewis/pokemmo-controller
+# The private Python's uv is pinned and checked. To bump: take the version's 6 hashes from
+# its .sha256 files at github.com/astral-sh/uv/releases, change them here and in install.ps1,
+# and merge only when the network tests pass on every OS.
+UV_VERSION=0.13.12
 TMP=$(mktemp -d 2>/dev/null || mktemp -d -t pokemmo-controller)
 trap 'rm -rf "$TMP"' EXIT
 trap 'rm -rf "$TMP"; exit 130' INT TERM
@@ -47,6 +51,12 @@ have_python() {
         python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 9) else 1)' 2>/dev/null
 }
 
+sha256_of() { # sha256_of <file>: the hash, or nothing if this system has no tool for it
+    if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | cut -d ' ' -f 1
+    elif command -v shasum >/dev/null 2>&1; then shasum -a 256 "$1" | cut -d ' ' -f 1
+    fi
+}
+
 # </dev/null: under `curl | sh` stdin is this script, which nothing else may read.
 if have_python; then
     python3 "$SETUP" ${1+"$@"} </dev/null
@@ -57,10 +67,24 @@ else
         *) ARCH=x86_64 ;;
     esac
     if [ "$(uname -s)" = Darwin ]; then TARGET=$ARCH-apple-darwin; else TARGET=$ARCH-unknown-linux-gnu; fi
+    case $TARGET in
+        x86_64-apple-darwin) UV_SHA256=ed4e96c5b2c69dc1d3f0866ad5e3b659eeb6bd3e0f2dcf60b7c7d8fa39e77e72 ;;
+        aarch64-apple-darwin) UV_SHA256=d905e1a64548255c3ed1235fc933e5f7d0d5b7351d2b458c715d47577fe1412c ;;
+        x86_64-unknown-linux-gnu) UV_SHA256=0bc2e0afabc7791518b20545e54bc5dec8c401b4063ce4b5060133a73210f8ee ;;
+        aarch64-unknown-linux-gnu) UV_SHA256=33566e9a9736a658745e843cae59e9d749c46b370ec1a96394a1bbae4cfc64bc ;;
+    esac
     mkdir -p "$TMP/uv"
-    if ! fetch "https://github.com/astral-sh/uv/releases/latest/download/uv-$TARGET.tar.gz" "$TMP/uv.tar.gz" \
-        || ! tar -xzf "$TMP/uv.tar.gz" -C "$TMP/uv" --strip-components 1; then
+    if ! fetch "${POKEMMO_CONTROLLER_UV_SRC:-https://github.com/astral-sh/uv/releases/download/$UV_VERSION/uv-$TARGET.tar.gz}" "$TMP/uv.tar.gz"; then
         echo "Could not download uv (a private Python). Check your internet connection, or install Python 3.9+." >&2
+        exit 1
+    fi
+    # Only the exact build pinned above is run. A missing hash tool stops here too.
+    if [ "$(sha256_of "$TMP/uv.tar.gz")" != "$UV_SHA256" ]; then
+        echo "The private Python download failed its safety check, so nothing was installed: install Python 3.9+ or try again later." >&2
+        exit 1
+    fi
+    if ! tar -xzf "$TMP/uv.tar.gz" -C "$TMP/uv" --strip-components 1; then
+        echo "Could not unpack uv (a private Python). Try again, or install Python 3.9+." >&2
         exit 1
     fi
     UV_CACHE_DIR="$TMP/uv-cache" UV_PYTHON_INSTALL_DIR="$TMP/uv-python" \
