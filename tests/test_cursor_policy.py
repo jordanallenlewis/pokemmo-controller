@@ -10,8 +10,9 @@ import install_wheel
 BANNED_ACTIVATORS = ("Double_Press", "Long_Press", "Start_Press", "Release", "Chord")
 BANNED_WORDS = ("turbo", "repeat", "toggle", "chord", "delay", "hold_repeat")
 # the only mouse-ish group modes a cursor may use: relative movement, never a jump to a point
-ALLOWED_MOUSE_MODES = {"mouse_joystick", "trackball", "absolute_mouse"}
-JUMP_MODES = {"mouse_region", "scrollwheel_jump", "touch_menu_jump"}
+ALLOWED_MOUSE_MODES = {"mouse_joystick", "trackball"}
+# absolute_mouse maps a pad position to a screen point, so it is a jump like the others
+JUMP_MODES = {"mouse_region", "scrollwheel_jump", "touch_menu_jump", "absolute_mouse"}
 
 
 def layouts():
