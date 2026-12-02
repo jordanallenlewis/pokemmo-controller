@@ -1,17 +1,17 @@
 # 0002: Cursor mode
 
-Status: draft for Jordan's approval. It would amend docs/FOUNDATION.md 3.1 rule 4; nothing merges until he approves.
+Status: phase 1 only. Phase 2 and the amendment to docs/FOUNDATION.md 3.1 rule 4 are pending Jordan's answer. Rule 4 is not amended: it still reads "The right stick is reserved for the wheel".
 
 ## Problem
 Some PokeMMO screens answer only to a mouse. Examples: route details in the Pokédex (#125), a window after focus moves (#126), refocusing a shop window (a request on r/pokemmo), PvP queue, PC box drag, some popups. The Focus Ring cannot reach them. Today the README says to click once with a mouse.
 
 ## Decision
-Add a cursor driven by Steam Input, in two phases.
+Add a cursor driven by Steam Input, in two phases. This record covers phase 1; phase 2 is described below as a proposal and is not decided.
 
 1. **Trackpads and touchpads (no locked layer changes).** On the Steam Deck the right trackpad becomes a mouse, and pressing it sends a left click. On the DualSense and DualShock 4 the touchpad becomes a mouse, and pressing it sends a left click. Every layout leaves these sources unbound today.
-2. **Xbox and Switch Pro.** The wheel's empty top slice becomes "Cursor". Picking it switches to a cursor layer: right stick = mouse (relative), RT = left click, LT = right click, R3 or B = back to normal. Everything else stays the same in the layer. "Cursor" is a mode switch drawn in the wheel template. It is not a wheel id, so the 10 locked wheel ids and the share code stay as they are.
+2. **Xbox and Switch Pro (proposal, not decided).** The wheel's empty top slice becomes "Cursor". Picking it switches to a cursor layer: right stick = mouse (relative), RT = left click, LT = right click, R3 or B = back to normal. Everything else stays the same in the layer. "Cursor" is a mode switch drawn in the wheel template. It is not a wheel id, so the 10 locked wheel ids and the share code stay as they are.
 
-`docs/FOUNDATION.md` 3.1 rule 4 now reads "The right stick is reserved for the wheel and the cursor layer".
+Phase 2 would need rule 4 to change to "The right stick is reserved for the wheel and the cursor layer". That amendment is not made here. If Jordan approves it, phase 2 and the rule 4 change go in a new PR.
 
 ## Macro policy (why it is allowed)
 - Movement comes only from the player's hand and is relative: no jumps, no snapping to targets, no automatic movement.
@@ -30,7 +30,7 @@ Layouts are regenerated on install and update. Remaps in `pmc.profile` are uncha
 ## Options considered
 - **Keep the README advice to click once with a mouse.** Not taken as the whole answer: it works, but a player on a couch or a Steam Deck in Game Mode has no mouse at hand, and two of the three outside issues so far (#125, #126) end at a pointer-only screen. The advice stays in Troubleshooting for pads that phase 1 does not cover.
 - **Phase 1 only: trackpads and touchpads.** Taken as the first step. It changes no locked layer, because the Deck trackpad and the DualSense and DualShock 4 touchpads are unbound today. Not enough alone: Xbox and Switch Pro pads have no such surface.
-- **Full cursor layer on the right stick.** Taken as phase 2, as a layer entered from the wheel's empty top slice. It needs this amendment to rule 4, because the right stick is reserved for the wheel today.
+- **Full cursor layer on the right stick.** Proposed as phase 2, as a layer entered from the wheel's empty top slice. It needs an amendment to rule 4, because the right stick is reserved for the wheel today. Pending Jordan's answer.
 - **Hold-to-aim (hold a button, the right stick moves the pointer).** Not taken: every button already has an action, so one default bind would have to move, and a held modifier is closer to a chord than a plain press.
 - **Gyro aim.** Not taken: only some pads have a gyro, it needs per-player tuning, and it gives Xbox pads nothing.
 
