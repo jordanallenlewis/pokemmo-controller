@@ -67,7 +67,23 @@ param([switch]$Uninstall, [switch]$NoWheel, [switch]$SwitchPositional, [switch]$
         } else {
             Write-Host "Python not found: fetching a private copy just for this run..."
             $arch = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { 'aarch64' } else { 'x86_64' }
-            Get-File "https://github.com/astral-sh/uv/releases/latest/download/uv-$arch-pc-windows-msvc.zip" "$tmp\uv.zip"
+            # The private Python's uv is pinned and checked. To bump: take the version's 6 hashes from
+            # its .sha256 files at github.com/astral-sh/uv/releases, change them here and in install.sh,
+            # and merge only when the network tests pass on every OS.
+            $uvVersion = '0.13.12'
+            $uvSha256 = @{
+                'x86_64-pc-windows-msvc'  = '12c4aa5774d2924cbc8b9b7a6b351951f9dfc5d7f11995742ed558434114bd1d'
+                'aarch64-pc-windows-msvc' = '7c824762c7e6b38f30b3284876b58aa891373e67b759f9b70e0dfc2b4d2e2765'
+            }
+            $uvTarget = "$arch-pc-windows-msvc"
+            $uvSrc = if ($env:POKEMMO_CONTROLLER_UV_SRC) { $env:POKEMMO_CONTROLLER_UV_SRC } else { "https://github.com/astral-sh/uv/releases/download/$uvVersion/uv-$uvTarget.zip" }
+            Get-File $uvSrc "$tmp\uv.zip"
+            $sha = [Security.Cryptography.SHA256]::Create()
+            $stream = [IO.File]::OpenRead("$tmp\uv.zip")
+            try { $uvHash = ([BitConverter]::ToString($sha.ComputeHash($stream)) -replace '-', '').ToLower() } finally { $stream.Dispose(); $sha.Dispose() }
+            if ($uvHash -ne $uvSha256[$uvTarget]) {
+                throw "The private Python download failed its safety check, so nothing was installed: install Python 3.9+ or try again later."
+            }
             Expand-Zip "$tmp\uv.zip" "$tmp\uv"
             $env:UV_CACHE_DIR = "$tmp\uv-cache"
             $env:UV_PYTHON_INSTALL_DIR = "$tmp\uv-python"
